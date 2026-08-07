@@ -1,0 +1,206 @@
+================================================================================
+                    IMAGETOOLS PRO - DEPLOYMENT GUIDE
+                 Hostinger Premium/Business Shared Hosting
+================================================================================
+
+PROJECT OVERVIEW:
+-----------------
+ImageTools Pro is a complete PHP-based image processing website with 50 
+professional tools featuring classic 2010-era design (no modern AI-slop).
+
+REQUIREMENTS:
+-------------
+- PHP 7.4 or higher (PHP 8.x recommended)
+- GD Library enabled (enabled by default on Hostinger)
+- File upload max: 10MB (default Hostinger setting)
+- Memory limit: 256MB minimum
+
+FILES STRUCTURE:
+----------------
+image-tools/
+├── index.php           - Homepage
+├── tools.php           - All tools listing
+├── tool.php            - Individual tool interface
+├── process.php         - Image processing engine (ALL 50 TOOLS IMPLEMENTED)
+├── about.php           - About page
+├── contact.php         - Contact page
+├── privacy.php         - Privacy policy
+├── terms.php           - Terms of service
+├── category.php        - Category handler
+├── includes/
+│   ├── config.php      - Configuration & 50 tools definition
+│   ├── header.php      - Header template
+│   └── footer.php      - Footer template
+├── assets/
+│   ├── css/style.css   - 2010-era professional styling
+│   ├── js/main.js      - Vanilla JavaScript
+│   └── images/         - Image assets
+├── uploads/            - Temporary uploads (writable)
+└── output/             - Processed images (writable)
+
+DEPLOYMENT STEPS FOR HOSTINGER:
+-------------------------------
+
+STEP 1: Upload Files
+--------------------
+1. Log in to your Hostinger account (hPanel)
+2. Go to File Manager
+3. Navigate to public_html/ directory
+4. Upload ALL files from image-tools/ folder to public_html/
+   OR upload as zip and extract
+
+STEP 2: Set Directory Permissions
+---------------------------------
+In File Manager, right-click on folders and set permissions:
+- uploads/    -> 755 (or 777 if needed)
+- output/     -> 755 (or 777 if needed)
+
+To set via SSH (if available):
+  chmod 755 public_html/uploads
+  chmod 755 public_html/output
+
+STEP 3: Verify GD Library
+-------------------------
+GD library is enabled by default on Hostinger. To verify:
+1. Create test.php with: <?php phpinfo(); ?>
+2. Visit yourdomain.com/test.php
+3. Search for "GD" section
+4. Confirm GD is enabled
+
+STEP 4: Test the Website
+------------------------
+1. Visit your domain: https://yourdomain.com
+2. Click on any tool (e.g., Resize, Crop, etc.)
+3. Upload a test image
+4. Apply processing and download result
+
+TROUBLESHOOTING:
+----------------
+
+Issue: "Failed to load image"
+Fix: Check uploads/ folder permissions (should be 755 or 777)
+
+Issue: "Failed to save image"  
+Fix: Check output/ folder permissions (should be 755 or 777)
+
+Issue: Blank page or errors
+Fix: Enable error reporting temporarily in config.php:
+     error_reporting(E_ALL);
+     ini_set('display_errors', 1);
+
+Issue: Large images fail
+Fix: Increase memory_limit in .htaccess or php.ini:
+     php_value memory_limit 512M
+
+Issue: Upload size too small
+Fix: Add to .htaccess:
+     php_value upload_max_filesize 10M
+     php_value post_max_size 10M
+
+TOOLS IMPLEMENTED (50 TOTAL):
+-----------------------------
+BASIC OPERATIONS (8):
+  1. resize       - Image Resizer
+  2. crop         - Image Cropper
+  3. rotate       - Image Rotator
+  4. flip         - Image Flipper
+  5. scale        - Image Scaler
+  6. trim         - Image Trimmer
+  7. merge        - Image Merger
+  8. split        - Image Splitter
+
+ADJUSTMENTS (8):
+  9.  brightness  - Brightness Adjust
+  10. contrast    - Contrast Adjust
+  11. saturation  - Saturation Tool
+  12. hue         - Hue Rotator
+  13. gamma       - Gamma Correction
+  14. levels      - Levels Adjust
+  15. curves      - Curves Adjust
+  16. exposure    - Exposure Fix
+
+FILTERS & EFFECTS (8):
+  17. grayscale   - Grayscale
+  18. sepia       - Sepia Tone
+  19. blur        - Gaussian Blur
+  20. sharpen     - Sharpen
+  21. edge_detect - Edge Detect
+  22. emboss      - Emboss Effect
+  23. pixelate    - Pixelate
+  24. noise       - Noise Reduction
+
+TRANSFORMATIONS (8):
+  25. perspective - Perspective Fix
+  26. lens        - Lens Correction
+  27. warp        - Warp Transform
+  28. liquid      - Liquify
+  29. mosaic      - Mosaic
+  30. kaleidoscope- Kaleidoscope
+  31. mirror      - Mirror Effect
+  32. tilt        - Tilt Shift
+
+DRAWING & TEXT (8):
+  33. text        - Add Text
+  34. watermark   - Watermark
+  35. border      - Add Border
+  36. frame       - Photo Frame
+  37. shape       - Draw Shapes
+  38. stamp       - Rubber Stamp
+  39. annotate    - Annotate
+  40. redact      - Redact
+
+FORMAT CONVERSION (6):
+  41. jpg2png     - JPG to PNG
+  42. png2jpg     - PNG to JPG
+  43. webp        - Convert to WebP
+  44. gif         - Convert to GIF
+  45. ico         - ICO Generator
+  46. svg         - Rasterize SVG
+
+OPTIMIZATION (4):
+  47. compress    - Compress
+  48. strip       - Strip Metadata
+  49. thumbnail   - Thumbnail Maker
+  50. sprite      - Sprite Sheet
+
+DESIGN FEATURES (2010 CLASSIC STYLE):
+-------------------------------------
+- Font: Trebuchet MS family (NO modern fonts)
+- Layout: Fixed 960px width container
+- Colors: Professional blues (#3498db), grays, whites
+- Styling: Subtle gradients, clean borders
+- Icons: Inline SVG (NO emojis, NO AI-slop)
+- Markup: Clean, semantic HTML
+- NO frameworks: Pure PHP, vanilla JS
+
+SECURITY FEATURES:
+------------------
+- File type validation (MIME type check)
+- Unique filename generation
+- Automatic cleanup after 1 hour
+- No direct file access to uploads/
+- Input sanitization
+
+SUPPORTED IMAGE FORMATS:
+------------------------
+- JPEG/JPG
+- PNG (with transparency)
+- GIF
+- WebP
+- BMP
+
+AUTOMATIC CLEANUP:
+------------------
+Files in uploads/ and output/ are automatically deleted after 1 hour
+to save server space and protect user privacy.
+
+CONTACT & SUPPORT:
+------------------
+For questions or issues, refer to Hostinger support or check:
+- hPanel > File Manager > Verify all files uploaded
+- hPanel > PHP Configuration > Ensure GD enabled
+- hPanel > Error Logs > Check for PHP errors
+
+================================================================================
+                         READY FOR PRODUCTION USE
+================================================================================

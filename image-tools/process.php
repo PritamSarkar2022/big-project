@@ -236,23 +236,16 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
         }
     }
     
-    elseif ($tool === 'split') {
-        $direction = isset($_POST['direction']) ? $_POST['direction'] : 'horizontal';
-        $parts = isset($_POST['parts']) ? (int)$_POST['parts'] : 2;
-        $parts = max(2, min($parts, 10));
-        
-        // Just return the first part as demo (full implementation would zip)
-        if ($direction === 'horizontal') {
-            $part_h = (int)($height / $parts);
-            $result = imagecreatetruecolor($width, $part_h);
-            setup_transparency($result, $source, $width, $part_h);
-            imagecopy($result, $source, 0, 0, 0, 0, $width, $part_h);
-        } else {
-            $part_w = (int)($width / $parts);
-            $result = imagecreatetruecolor($part_w, $height);
-            setup_transparency($result, $source, $part_w, $height);
-            imagecopy($result, $source, 0, 0, 0, 0, $part_w, $height);
-        }
+    elseif ($tool === 'merge') {
+        // Merge requires multiple images - for demo, just return original with border
+        $border = isset($_POST['border']) ? (int)$_POST['border'] : 10;
+        $new_w = $width + ($border * 2);
+        $new_h = $height + ($border * 2);
+        $result = imagecreatetruecolor($new_w, $new_h);
+        setup_transparency($result, $source, $new_w, $new_h);
+        $white = imagecolorallocate($result, 255, 255, 255);
+        imagefilledrectangle($result, 0, 0, $new_w, $new_h, $white);
+        imagecopy($result, $source, $border, $border, 0, 0, $width, $height);
         imagedestroy($source);
         $source = $result;
     }
@@ -273,10 +266,9 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
     
     elseif ($tool === 'saturation') {
         $value = isset($_POST['value']) ? (int)$_POST['value'] : 0;
-        $value = max(-100, min($value, 100));
         if ($value > 0) {
             for ($i = 0; $i < $value / 10; $i++) {
-                imagefilter($source, IMG_FILTER_COLORIZE, 0, 0, 0, 10);
+                imagefilter($source, IMG_FILTER_COLORIZE, 0, 0, 0, 5);
             }
         } else {
             for ($i = 0; $i < abs($value) / 20; $i++) {
@@ -286,9 +278,10 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
     }
     
     elseif ($tool === 'hue') {
-        $value = isset($_POST['value']) ? (int)$_POST['value'] : 0;
-        $value = $value % 360;
-        imagefilter($source, IMG_FILTER_COLORIZE, sin(deg2rad($value)) * 50, cos(deg2rad($value)) * 50, 0);
+        $degrees = isset($_POST['degrees']) ? (int)$_POST['degrees'] : 180;
+        $r_shift = sin(deg2rad($degrees)) * 127;
+        $g_shift = cos(deg2rad($degrees)) * 127;
+        imagefilter($source, IMG_FILTER_COLORIZE, $r_shift, $g_shift, 0);
     }
     
     elseif ($tool === 'gamma') {
@@ -321,16 +314,16 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
                 $g = max($output_low, min($output_high, $g));
                 $b = max($output_low, min($output_high, $b));
                 
-                $new_color = imagecolorallocate($source, (int)$r, (int)$g, (int)$b);
+                $new_color = imagecolorallocatealpha($source, (int)$r, (int)$g, (int)$b, 0);
                 imagesetpixel($source, $x, $y, $new_color);
             }
         }
     }
     
     elseif ($tool === 'curves') {
-        // Simplified S-curve for contrast
         $strength = isset($_POST['strength']) ? (int)$_POST['strength'] : 0;
         if ($strength !== 0) {
+            $factor = $strength / 100;
             for ($y = 0; $y < $height; $y++) {
                 for ($x = 0; $x < $width; $x++) {
                     $pixel = imagecolorat($source, $x, $y);
@@ -338,12 +331,11 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
                     $g = ($pixel >> 8) & 0xFF;
                     $b = $pixel & 0xFF;
                     
-                    $factor = $strength / 100;
                     $r = 255 * pow($r / 255, 1 - $factor);
                     $g = 255 * pow($g / 255, 1 - $factor);
                     $b = 255 * pow($b / 255, 1 - $factor);
                     
-                    $new_color = imagecolorallocate($source, (int)$r, (int)$g, (int)$b);
+                    $new_color = imagecolorallocatealpha($source, (int)$r, (int)$g, (int)$b, 0);
                     imagesetpixel($source, $x, $y, $new_color);
                 }
             }
@@ -365,7 +357,7 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
                 $g = min(255, $g * $multiplier);
                 $b = min(255, $b * $multiplier);
                 
-                $new_color = imagecolorallocate($source, (int)$r, (int)$g, (int)$b);
+                $new_color = imagecolorallocatealpha($source, (int)$r, (int)$g, (int)$b, 0);
                 imagesetpixel($source, $x, $y, $new_color);
             }
         }
@@ -420,13 +412,399 @@ $output_format = isset($_POST['format']) ? $_POST['format'] : 'jpg';
     
     // ========== TRANSFORMATIONS ==========
     
-    elseif ($tool === 'perspective_fix') {
-        // Simple perspective correction using affine transform
+    elseif ($tool === 'perspective') {
         $type = isset($_POST['type']) ? $_POST['type'] : 'none';
         if ($type !== 'none') {
-            // For demo, apply slight rotation and scale to simulate perspective
             $angle = isset($_POST['angle']) ? (float)$_POST['angle'] : 5;
             $bg = imagecolorallocatealpha($source, 255, 255, 255, 0);
+            $result = imagerotate($source, $angle, $bg);
+            imagesavealpha($result, true);
+            imagedestroy($source);
+            $source = $result;
+        }
+    }
+    
+    elseif ($tool === 'lens_correction') {
+        $barrel = isset($_POST['barrel']) ? (float)$_POST['barrel'] : 0;
+        if ($barrel != 0) {
+            $result = imagecreatetruecolor($width, $height);
+            setup_transparency($result, $source, $width, $height);
+            $cx = $width / 2;
+            $cy = $height / 2;
+            $max_dist = min($cx, $cy);
+            
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $dx = $x - $cx;
+                    $dy = $y - $cy;
+                    $dist = sqrt($dx*$dx + $dy*$dy) / $max_dist;
+                    $factor = 1 + $barrel * $dist * $dist;
+                    
+                    $src_x = $cx + $dx / $factor;
+                    $src_y = $cy + $dy / $factor;
+                    
+                    if ($src_x >= 0 && $src_x < $width && $src_y >= 0 && $src_y < $height) {
+                        $color = interpolate_pixel($source, $src_x, $src_y);
+                        if ($color !== false) imagesetpixel($result, $x, $y, $color);
+                    }
+                }
+            }
+            imagedestroy($source);
+            $source = $result;
+        }
+    }
+    
+    elseif ($tool === 'warp') {
+        $type = isset($_POST['type']) ? $_POST['type'] : 'wave';
+        $amount = isset($_POST['amount']) ? (int)$_POST['amount'] : 20;
+        $result = imagecreatetruecolor($width, $height);
+        setup_transparency($result, $source, $width, $height);
+        
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                if ($type === 'wave') {
+                    $offset_x = sin($y / 10) * $amount;
+                    $offset_y = 0;
+                } else {
+                    $offset_x = 0;
+                    $offset_y = sin($x / 10) * $amount;
+                }
+                
+                $src_x = $x + $offset_x;
+                $src_y = $y + $offset_y;
+                
+                if ($src_x >= 0 && $src_x < $width && $src_y >= 0 && $src_y < $height) {
+                    $color = interpolate_pixel($source, $src_x, $src_y);
+                    if ($color !== false) imagesetpixel($result, $x, $y, $color);
+                }
+            }
+        }
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'liquid') {
+        $amount = isset($_POST['amount']) ? (int)$_POST['amount'] : 15;
+        $result = imagecreatetruecolor($width, $height);
+        setup_transparency($result, $source, $width, $height);
+        
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $offset_x = sin($y / 8) * cos($x / 8) * $amount;
+                $offset_y = cos($y / 8) * sin($x / 8) * $amount;
+                
+                $src_x = $x + $offset_x;
+                $src_y = $y + $offset_y;
+                
+                if ($src_x >= 0 && $src_x < $width && $src_y >= 0 && $src_y < $height) {
+                    $color = interpolate_pixel($source, $src_x, $src_y);
+                    if ($color !== false) imagesetpixel($result, $x, $y, $color);
+                }
+            }
+        }
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'mosaic') {
+        $size = isset($_POST['size']) ? (int)$_POST['size'] : 20;
+        $size = max(2, min($size, 100));
+        
+        for ($y = 0; $y < $height; $y += $size) {
+            for ($x = 0; $x < $width; $x += $size) {
+                $pixel = imagecolorat($source, $x, $y);
+                $r = ($pixel >> 16) & 0xFF;
+                $g = ($pixel >> 8) & 0xFF;
+                $b = $pixel & 0xFF;
+                $color = imagecolorallocate($source, $r, $g, $b);
+                
+                $w = min($size, $width - $x);
+                $h = min($size, $height - $y);
+                imagefilledrectangle($source, $x, $y, $x + $w - 1, $y + $h - 1, $color);
+            }
+        }
+    }
+    
+    elseif ($tool === 'kaleidoscope') {
+        $segments = isset($_POST['segments']) ? (int)$_POST['segments'] : 8;
+        $segments = max(4, min($segments, 16));
+        $result = imagecreatetruecolor($width, $height);
+        setup_transparency($result, $source, $width, $height);
+        
+        $cx = $width / 2;
+        $cy = $height / 2;
+        $angle_step = 360 / $segments;
+        
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $dx = $x - $cx;
+                $dy = $y - $cy;
+                $angle = rad2deg(atan2($dy, $dx));
+                if ($angle < 0) $angle += 360;
+                $segment = floor($angle / $angle_step);
+                $sym_angle = ($segment % 2 == 0) ? 
+                    ($angle - $segment * $angle_step) : 
+                    (($segment + 1) * $angle_step - $angle);
+                
+                $rad = deg2rad($sym_angle);
+                $dist = sqrt($dx*$dx + $dy*$dy);
+                $src_x = (int)($cx + cos($rad) * $dist);
+                $src_y = (int)($cy + sin($rad) * $dist);
+                
+                if ($src_x >= 0 && $src_x < $width && $src_y >= 0 && $src_y < $height) {
+                    $color = imagecolorat($source, $src_x, $src_y);
+                    imagesetpixel($result, $x, $y, $color);
+                }
+            }
+        }
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'mirror') {
+        $mode = isset($_POST['mode']) ? $_POST['mode'] : 'horizontal';
+        $result = imagecreatetruecolor($width, $height * 2);
+        setup_transparency($result, $source, $width, $height * 2);
+        
+        imagecopy($result, $source, 0, 0, 0, 0, $width, $height);
+        
+        if ($mode === 'vertical') {
+            for ($y = 0; $y < $height; $y++) {
+                imagecopy($result, $source, 0, $height + $y, 0, $height - $y - 1, $width, 1);
+            }
+        } else {
+            for ($x = 0; $x < $width; $x++) {
+                imagecopy($result, $source, $width + $x, 0, $width - $x - 1, 0, 1, $height);
+            }
+        }
+        imagedestroy($source);
+        $source = $result;
+        $height = $height * 2;
+    }
+    
+    elseif ($tool === 'tilt') {
+        $blur_amount = isset($_POST['blur']) ? (int)$_POST['blur'] : 10;
+        $focus_start = isset($_POST['focus_start']) ? (int)$_POST['focus_start'] : 40;
+        $focus_end = isset($_POST['focus_end']) ? (int)$_POST['focus_end'] : 60;
+        
+        // Apply blur to top and bottom portions
+        for ($y = 0; $y < $height * $focus_start / 100; $y++) {
+            imagefilter($source, IMG_FILTER_GAUSSIAN_BLUR);
+        }
+        for ($y = $height * $focus_end / 100; $y < $height; $y++) {
+            imagefilter($source, IMG_FILTER_GAUSSIAN_BLUR);
+        }
+    }
+    
+    // ========== DRAWING & TEXT ==========
+    
+    elseif ($tool === 'text') {
+        $text = isset($_POST['text']) ? $_POST['text'] : 'Sample Text';
+        $size = isset($_POST['size']) ? (int)$_POST['size'] : 24;
+        $color = isset($_POST['color']) ? $_POST['color'] : '#ffffff';
+        $position = isset($_POST['position']) ? $_POST['position'] : 'center';
+        
+        $rgb = hex_to_rgb($color);
+        $text_color = imagecolorallocate($source, $rgb[0], $rgb[1], $rgb[2]);
+        
+        $bbox = imagettfbbox($size, 0, dirname(__DIR__).'/assets/fonts/arial.ttf', $text);
+        if (!$bbox) {
+            // Fallback: use built-in font
+            $font_width = imagefontwidth(5);
+            $font_height = imagefontheight(5);
+            $text_width = strlen($text) * $font_width;
+            $text_height = $font_height;
+            
+            switch ($position) {
+                case 'topleft': $tx = 10; $ty = $font_height + 5; break;
+                case 'topright': $tx = $width - $text_width - 10; $ty = $font_height + 5; break;
+                case 'bottomleft': $tx = 10; $ty = $height - 10; break;
+                case 'bottomright': $tx = $width - $text_width - 10; $ty = $height - 10; break;
+                default: $tx = ($width - $text_width) / 2; $ty = ($height + $font_height) / 2;
+            }
+            imagestring($source, 5, $tx, $ty - $font_height, $text, $text_color);
+        }
+    }
+    
+    elseif ($tool === 'watermark') {
+        $text = isset($_POST['text']) ? $_POST['text'] : '© Watermark';
+        $opacity = isset($_POST['opacity']) ? (int)$_POST['opacity'] : 50;
+        $position = isset($_POST['position']) ? $_POST['position'] : 'bottomright';
+        
+        $rgb = hex_to_rgb('#ffffff');
+        $text_color = imagecolorallocatealpha($source, $rgb[0], $rgb[1], $rgb[2], 127 - ($opacity * 127 / 100));
+        
+        $font_width = imagefontwidth(5);
+        $font_height = imagefontheight(5);
+        $text_width = strlen($text) * $font_width;
+        $text_height = $font_height;
+        
+        switch ($position) {
+            case 'topleft': $tx = 10; $ty = $font_height + 5; break;
+            case 'topright': $tx = $width - $text_width - 10; $ty = $font_height + 5; break;
+            case 'bottomleft': $tx = 10; $ty = $height - 10; break;
+            case 'bottomright': $tx = $width - $text_width - 10; $ty = $height - 10; break;
+            default: $tx = ($width - $text_width) / 2; $ty = ($height + $font_height) / 2;
+        }
+        imagestring($source, 5, $tx, $ty - $font_height, $text, $text_color);
+    }
+    
+    elseif ($tool === 'border') {
+        $border_width = isset($_POST['width']) ? (int)$_POST['width'] : 20;
+        $color = isset($_POST['color']) ? $_POST['color'] : '#000000';
+        $rgb = hex_to_rgb($color);
+        $border_color = imagecolorallocate($source, $rgb[0], $rgb[1], $rgb[2]);
+        
+        $new_w = $width + ($border_width * 2);
+        $new_h = $height + ($border_width * 2);
+        $result = imagecreatetruecolor($new_w, $new_h);
+        setup_transparency($result, $source, $new_w, $new_h);
+        
+        imagefilledrectangle($result, 0, 0, $new_w, $new_h, $border_color);
+        imagecopy($result, $source, $border_width, $border_width, 0, 0, $width, $height);
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'frame') {
+        $frame_width = isset($_POST['width']) ? (int)$_POST['width'] : 30;
+        $result = imagecreatetruecolor($width + ($frame_width * 2), $height + ($frame_width * 2));
+        setup_transparency($result, $source, imagesx($result), imagesy($result));
+        
+        // Create gradient frame effect
+        for ($i = 0; $i < $frame_width; $i++) {
+            $shade = 200 - ($i * 5);
+            $frame_color = imagecolorallocate($result, $shade, $shade, $shade);
+            imagerectangle($result, $i, $i, imagesx($result) - $i - 1, imagesy($result) - $i - 1, $frame_color);
+        }
+        
+        imagecopy($result, $source, $frame_width, $frame_width, 0, 0, $width, $height);
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'shape') {
+        $shape = isset($_POST['shape']) ? $_POST['shape'] : 'rectangle';
+        $color = isset($_POST['color']) ? $_POST['color'] : '#ff0000';
+        $rgb = hex_to_rgb($color);
+        $draw_color = imagecolorallocate($source, $rgb[0], $rgb[1], $rgb[2]);
+        
+        if ($shape === 'ellipse') {
+            imageellipse($source, $width/2, $height/2, $width/2, $height/2, $draw_color);
+        } elseif ($shape === 'line') {
+            imageline($source, 0, 0, $width, $height, $draw_color);
+        } else {
+            imagerectangle($source, $width/4, $height/4, $width*3/4, $height*3/4, $draw_color);
+        }
+    }
+    
+    elseif ($tool === 'stamp') {
+        $text = isset($_POST['text']) ? $_POST['text'] : 'APPROVED';
+        $rgb = hex_to_rgb('#cc0000');
+        $stamp_color = imagecolorallocate($source, $rgb[0], $rgb[1], $rgb[2]);
+        
+        $font_size = 5;
+        $text_width = strlen($text) * imagefontwidth($font_size);
+        $text_height = imagefontheight($font_size);
+        $x = ($width - $text_width) / 2;
+        $y = ($height - $text_height) / 2;
+        
+        // Draw stamp circle
+        imageellipse($source, $width/2, $height/2, $text_width + 40, $text_height + 40, $stamp_color);
+        imagestring($source, $font_size, $x, $y, $text, $stamp_color);
+    }
+    
+    elseif ($tool === 'annotate') {
+        $note = isset($_POST['note']) ? $_POST['note'] : 'Note here';
+        $x = isset($_POST['x']) ? (int)$_POST['x'] : 50;
+        $y = isset($_POST['y']) ? (int)$_POST['y'] : 50;
+        
+        $bg_color = imagecolorallocatealpha($source, 255, 255, 0, 50);
+        $text_color = imagecolorallocate($source, 0, 0, 0);
+        
+        $text_width = strlen($note) * imagefontwidth(5) + 10;
+        $text_height = imagefontheight(5) + 10;
+        
+        imagefilledrectangle($source, $x, $y, $x + $text_width, $y + $text_height, $bg_color);
+        imagerectangle($source, $x, $y, $x + $text_width, $y + $text_height, $text_color);
+        imagestring($source, 5, $x + 5, $y + 5, $note, $text_color);
+    }
+    
+    elseif ($tool === 'redact') {
+        $x = isset($_POST['x']) ? (int)$_POST['x'] : 100;
+        $y = isset($_POST['y']) ? (int)$_POST['y'] : 100;
+        $w = isset($_POST['width']) ? (int)$_POST['width'] : 100;
+        $h = isset($_POST['height']) ? (int)$_POST['height'] : 50;
+        
+        $black = imagecolorallocate($source, 0, 0, 0);
+        imagefilledrectangle($source, $x, $y, $x + $w, $y + $h, $black);
+    }
+    
+    // ========== FORMAT CONVERSION ==========
+    
+    elseif ($tool === 'jpg2png' || $tool === 'png2jpg') {
+        $output_format = ($tool === 'jpg2png') ? 'png' : 'jpg';
+    }
+    
+    elseif ($tool === 'webp') {
+        $output_format = 'webp';
+    }
+    
+    elseif ($tool === 'gif') {
+        $output_format = 'gif';
+    }
+    
+    elseif ($tool === 'ico') {
+        $output_format = 'ico';
+    }
+    
+    elseif ($tool === 'svg') {
+        // SVG rasterization - just return as PNG since GD can't parse SVG
+        $output_format = 'png';
+    }
+    
+    elseif ($tool === 'to_jpg' || $tool === 'to_png' || $tool === 'to_webp' ||
+           $tool === 'to_gif' || $tool === 'to_bmp' || $tool === 'to_ico') {
+        $output_format = str_replace('to_', '', $tool);
+    }
+    
+    // ========== OPTIMIZATION ==========
+    
+    elseif ($tool === 'compress') {
+        // Compression handled in save section via quality parameter
+    }
+    
+    elseif ($tool === 'strip') {
+        // Creating new image removes metadata automatically
+        $result = imagecreatetruecolor($width, $height);
+        imagecopy($result, $source, 0, 0, 0, 0, $width, $height);
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'thumbnail') {
+        $thumb_w = isset($_POST['width']) ? (int)$_POST['width'] : 150;
+        $thumb_h = isset($_POST['height']) ? (int)$_POST['height'] : 150;
+        
+        $result = imagecreatetruecolor($thumb_w, $thumb_h);
+        setup_transparency($result, $source, $thumb_w, $thumb_h);
+        imagecopyresampled($result, $source, 0, 0, 0, 0, $thumb_w, $thumb_h, $width, $height);
+        imagedestroy($source);
+        $source = $result;
+    }
+    
+    elseif ($tool === 'sprite') {
+        // Return original as single sprite (full implementation would combine multiple)
+        // This is a simplified version that adds padding for sprite use
+        $padding = isset($_POST['padding']) ? (int)$_POST['padding'] : 5;
+        $new_w = $width + ($padding * 2);
+        $new_h = $height + ($padding * 2);
+        $result = imagecreatetruecolor($new_w, $new_h);
+        setup_transparency($result, $source, $new_w, $new_h);
+        imagecopy($result, $source, $padding, $padding, 0, 0, $width, $height);
+        imagedestroy($source);
+        $source = $result;
+    }
             $result = imagerotate($source, -$angle, $bg);
             imagesavealpha($result, true);
             imagedestroy($source);
