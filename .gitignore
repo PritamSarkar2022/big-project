@@ -1,1 +1,55 @@
-(empty)
+```
+# Web server
+.htaccess
+
+# PHP
+*.php~
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+*.env.*
+
+# Dependencies
+vendor/
+node_modules/
+
+# Build artifacts
+dist/
+build/
+*.min.js
+*.min.css
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Cache
+.cache/
+*.cache
+
+# Temp files
+*.tmp
+temp/
+tmp/
+
+# Coverage
+coverage/
+htmlcov/
+.coverage
+
+# PHP specific
+*.orig
+*.rej
+*.bak
+*~
+```
